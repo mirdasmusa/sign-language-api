@@ -5,11 +5,20 @@ from typing import Dict, List, Optional
 import cv2
 import mediapipe as mp
 import numpy as np
+from tensorflow.keras.layers import LSTM
 from tensorflow.keras.models import load_model
 
 ACTIONS = np.array(["hello", "thanks", "iloveyou"])
 SEQUENCE_LENGTH = 30
 NUM_KEYPOINTS = 1662
+
+
+class CompatLSTM(LSTM):
+    """Strip legacy Keras 2 arguments (e.g. time_major) when loading older .h5 models in Keras 3."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.pop("time_major", None)
+        super().__init__(*args, **kwargs)
 
 
 def extract_keypoints(results) -> np.ndarray:
@@ -53,7 +62,11 @@ class SignLanguageModelService:
         self.model_path = model_path
         self.model = None
         if os.path.exists(self.model_path):
-            self.model = load_model(self.model_path)
+            self.model = load_model(
+                self.model_path,
+                custom_objects={"LSTM": CompatLSTM},
+                compile=False,
+            )
 
     @property
     def is_loaded(self) -> bool:
